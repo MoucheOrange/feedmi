@@ -39,3 +39,9 @@
 - README réécrit pour la V2 : `.env`, migrations, SMTP Brevo/Resend pour le code à 6 chiffres, tests.
 - Vérifié : types, lint, 31 tests multi, 42 tests de la base, 11 tests ponctuels, parcours navigateur sans erreur,
   paquet Android (1263 modules).
+
+## 31 décembre, 19 h 30 (relance 3, lancée par Mouche)
+- Migration 0003 installée sur Supabase (avec ton accord).
+- Relecture des écrans V2 en démonstration : espaces insécables dans les guillemets et devant « : ; ! ? »
+  (plus de « » » seul en début de ligne dans les nouvelles et les bulles), bouton « Tout effacer » pour les nouvelles.
+- Vérifié : types, lint sans erreur, tests multi et base, paquet Android. Poussé sur v2, aperçu à jour.
