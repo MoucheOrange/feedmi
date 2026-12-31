@@ -45,3 +45,8 @@
 - Relecture des écrans V2 en démonstration : espaces insécables dans les guillemets et devant « : ; ! ? »
   (plus de « » » seul en début de ligne dans les nouvelles et les bulles), bouton « Tout effacer » pour les nouvelles.
 - Vérifié : types, lint sans erreur, tests multi et base, paquet Android. Poussé sur v2, aperçu à jour.
+
+## 31 décembre, 20 h (relance 3 programmée)
+- Migration 0003 déjà installée (voir plus haut), rien de plus sur Supabase.
+- Quand tu réponds à une proposition d'ami, son message « X te propose… » s'efface avec, au lieu de rester dans les nouvelles.
+- Vérifié : types, lint sans erreur, tests multi, parcours navigateur, paquet Android. Poussé sur v2, aperçu à jour.

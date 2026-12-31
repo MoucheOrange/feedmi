@@ -324,7 +324,14 @@ export function AskSheet({ proposalId }: { proposalId: string }) {
   const target = p.targetBlock ? blocks.find((b) => b.id === p.targetBlock) : null;
   const gone = !!p.targetBlock && !target;
   const queue = useMulti.getState().queue;
+  // Le message « X te propose… » n'a plus lieu d'être une fois la réponse donnée : on l'efface avec.
+  const clearNotice = () => {
+    const what = `« ${p.title || 'Séance'} »`;
+    for (const n of useMulti.getState().notices)
+      if (n.text.startsWith(p.byName) && n.text.includes(what) && /te propose un créneau|propose de déplacer/.test(n.text)) queue({ k: 'dismiss', noticeId: n.id });
+  };
   const refuse = () => {
+    clearNotice();
     queue({ k: 'answerAsk', id: p.id, accept: false });
     closeSheet();
     say(`Refusée : ${p.byName} est prévenu·e`);
@@ -338,6 +345,7 @@ export function AskSheet({ proposalId }: { proposalId: string }) {
     const rep = placeReport(rest, nb);
     if (rep === 'none') return say('Ce créneau tombe sur un ponctuel verrouillé : déverrouille-le d’abord, ou refuse');
     st.commit(placeBlock(rest, nb));
+    clearNotice();
     queue({ k: 'answerAsk', id: p.id, accept: true });
     closeSheet();
     say(rep === 'cut' ? 'Acceptée : posée autour de tes ponctuels' : target ? 'Acceptée : le bloc est déplacé' : 'Acceptée : c’est dans ta semaine');
