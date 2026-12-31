@@ -88,7 +88,18 @@ export class SupabaseBackend implements Backend {
         .eq('closed', false)
         .then(check),
       this.sb.from('notices').select('id, text, at, session_id').order('at', { ascending: false }).limit(50).then(check),
-      this.sb.from('block_proposals').select('id, owner, by_id, target_block, date, start_min, end_min, title, created_at').then(check),
+      // Table ajoutée par la migration 0003 : si elle n'est pas encore installée, le reste marche quand même.
+      this.sb
+        .from('block_proposals')
+        .select('id, owner, by_id, target_block, date, start_min, end_min, title, created_at')
+        .then(check)
+        .then(
+          (r) => r,
+          (e) => {
+            if (e instanceof Offline) throw e;
+            return [];
+          },
+        ),
     ]);
     const ids = new Set<string>();
     for (const a of access as Row[]) ids.add(a.owner === me ? a.friend : a.owner);
