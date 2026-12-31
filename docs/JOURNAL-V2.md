@@ -50,3 +50,4 @@
 - Migration 0003 déjà installée (voir plus haut), rien de plus sur Supabase.
 - Quand tu réponds à une proposition d'ami, son message « X te propose… » s'efface avec, au lieu de rester dans les nouvelles.
 - Vérifié : types, lint sans erreur, tests multi, parcours navigateur, paquet Android. Poussé sur v2, aperçu à jour.
+- 22 h (relance 5) : texte de la semaine d’un ami simple reformulé (« te montre seulement ses moments occupés, sans le détail »). Connexion relue, rien à changer.

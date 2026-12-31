@@ -228,7 +228,7 @@ export function FriendWeekSheet({ f }: { f: Friend }) {
       <Text style={s.small}>
         {canPropose
           ? `${f.firstName} te montre le détail : tu peux lui proposer un créneau, ou un autre horaire pour un de ses blocs. Elle ou il verra un « ? » à valider.`
-          : `${f.firstName} te montre seulement quand elle ou il est occupé.`}
+          : `${f.firstName} te montre seulement ses moments occupés, sans le détail.`}
       </Text>
       {canPropose ? <Btn label="Proposer un créneau" kind="soft" onPress={() => setDraft({ title: '', date: firstDay, start: 1080, end: 1140 })} /> : null}
       {sent.length ? (
