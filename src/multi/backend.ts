@@ -1,13 +1,17 @@
 // Ce que l'app demande au serveur. Deux réalisations : Supabase (le vrai serveur) et une
 // simulation locale, avec des amis fictifs, pour essayer le multi sans compte.
-import { Access, FriendBlock, FriendLink, Friend, FriendRequest, Notice, Profile, SharedSession } from './types';
+import { Access, BlockProposal, FriendBlock, FriendLink, Friend, FriendRequest, Notice, Profile, SharedSession } from './types';
 
 export type Snapshot = {
   friends: Friend[];
   requests: FriendRequest[];
   sessions: SharedSession[];
   notices: Notice[];
+  /** Propositions d'amis proches dans ma semaine, et celles que j'ai faites chez eux. */
+  blockProposals: BlockProposal[];
 };
+
+export type NewBlockProposal = { ownerId: string; targetBlock?: string | null; date: string; start: number; end: number; title?: string | null };
 
 export type NewSession = {
   title: string;
@@ -51,6 +55,13 @@ export interface Backend {
   closeSession(sessionId: string): Promise<void>;
   propose(sessionId: string, date: string, start: number, end: number, replyTo?: string | null): Promise<void>;
   vote(sessionId: string, proposalId: string, yes: boolean): Promise<void>;
+
+  /** Proposer un créneau dans la semaine d'un ami qui me montre tout (ou de déplacer un de ses blocs). */
+  proposeBlock(p: NewBlockProposal): Promise<string>;
+  /** Répondre à une proposition faite dans ma semaine. L'app range le bloc elle-même si j'accepte. */
+  answerBlockProposal(id: string, accept: boolean): Promise<void>;
+  /** Retirer une proposition que j'ai faite. */
+  withdrawBlockProposal(id: string): Promise<void>;
 
   /** Prévenu à chaque changement venu du serveur. Renvoie de quoi se désabonner. */
   subscribe(onChange: () => void): () => void;

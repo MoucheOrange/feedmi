@@ -33,12 +33,13 @@ import {
   weekDays,
   fmtHM,
 } from '../../model/time';
-import { Block, TipKey } from '../../model/types';
+import { Block, TipKey, countsInWeek } from '../../model/types';
 import { C, HIT, ROUTINE_COLORS, themed } from '../theme';
 import { openSheet, say, useUI } from '../uiStore';
 import { Gauges } from './Gauges';
 import { GridBlock, blockName } from './GridBlock';
 import { useSharedBlocks } from '../../multi/hooks';
+import { lanes } from '../../multi/shared';
 import { InviteSheet, openShared } from '../multi/SessionSheets';
 import { DayList } from './DayList';
 import { AddChoice, BlockSheet, CopySheet, DayMenu, Review, RoutinePicker, WeekMenu, proposalFor } from './sheets';
@@ -124,7 +125,8 @@ export function WeekScreen() {
       .filter((b) => ds.has(b.date))
       .sort((a, b) => (a.kind === 'off' ? 0 : 1) - (b.kind === 'off' ? 0 : 1) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   }, [withShared, dates]);
-  const gaugeValues = useMemo(() => gauges(routines, withShared, weekDays(monday)), [routines, withShared, monday]);
+  const lane = useMemo(() => lanes(shown), [shown]);
+  const gaugeValues = useMemo(() => gauges(routines, withShared.filter(countsInWeek), weekDays(monday)), [routines, withShared, monday]);
 
   // Semaine suivante pré-remplie depuis la semaine type, en proposition.
   const diff = daysBetween(mondayOf(today()), monday);
@@ -221,6 +223,7 @@ export function WeekScreen() {
   };
 
   const a11yAction = (b: Block, name: string) => {
+    if (b.shared || b.ask) return openShared(b);
     const { blocks: all, commit } = useStore.getState();
     const move = (ds: number, de: number) => {
       if (isLocked(b)) return say('Verrouillé : déverrouille-le d’abord');
@@ -247,8 +250,8 @@ export function WeekScreen() {
   const zoomRef = useRef<(dir: number) => void>(() => {});
   const goRef = useRef<(dir: number) => void>(() => {});
 
-  const st = useRef({ dates, hourPx, colW, layer, drawRoutine, copyFrom, routines, act, sharedB });
-  st.current = { dates, hourPx, colW, layer, drawRoutine, copyFrom, routines, act, sharedB };
+  const st = useRef({ dates, hourPx, colW, layer, drawRoutine, copyFrom, routines, act, sharedB, lane });
+  st.current = { dates, hourPx, colW, layer, drawRoutine, copyFrom, routines, act, sharedB, lane };
 
   const gs = useRef<{
     mode: 'none' | 'pending' | 'move' | 'draw' | 'rtop' | 'rbot' | 'wheel';
@@ -283,6 +286,12 @@ export function WeekScreen() {
       const list = [...useStore.getState().blocks, ...(off ? [] : S().sharedB)].filter(
         (b) => b.date === date && b.start <= m && b.end > m && (b.kind === 'off') === off,
       );
+      if (list.length > 1) {
+        // Deux blocs côte à côte (un horaire proposé et ce qu'il chevauche) : la moitié touchée décide.
+        const right = x - GUTTER - c * S().colW > S().colW / 2;
+        const side = list.filter((b) => S().lane[b.id] === (right ? 'r' : 'l'));
+        if (side.length) return side[side.length - 1];
+      }
       return list.length ? list[list.length - 1] : null;
     };
     // La routine du dernier bloc posé devient celle du prochain.
@@ -346,7 +355,7 @@ export function WeekScreen() {
         tick('light');
         return say(`Copié sur ${dayLabel(date)}`);
       }
-      if (b?.shared) return openShared(b);
+      if (b?.shared || b?.ask) return openShared(b);
       if (b) return openSheet(<BlockSheet blockId={b.id} />);
       const m = Math.floor(minuteAt(y) / 15) * 15;
       const r = s.layer === 'off' ? null : s.drawRoutine;
@@ -388,6 +397,10 @@ export function WeekScreen() {
           // Une séance partagée se modifie depuis sa fiche : le changement devient une proposition.
           v.mode = 'none';
           return say('Séance partagée : touche-la pour proposer un autre horaire');
+        }
+        if (v.target?.ask) {
+          v.mode = 'none';
+          return say('Proposition d’un ami : touche-la pour l’accepter ou la refuser');
         }
         if (v.target) {
           const top = (v.target.start / 60) * s.hourPx;
@@ -633,7 +646,7 @@ export function WeekScreen() {
     }
   };
   const moreFor = (b: Block) => {
-    if (b.shared) return openShared(b);
+    if (b.shared || b.ask) return openShared(b);
     toLayerOf(b);
     useWheel.getState().open({ ...b, title: blockName(b, routines) }, itemsFor(b, isPast(b.date, b.end)), (k, bb) => st.current.act(k, bb.id));
     useWheel.setState({ tapMode: true });
@@ -817,7 +830,7 @@ export function WeekScreen() {
           isToday={dates[0] === tday}
           nowMin={nowMin}
           onOpen={(b) => {
-            if (b.shared) return openShared(b);
+            if (b.shared || b.ask) return openShared(b);
             toLayerOf(b);
             openSheet(<BlockSheet blockId={b.id} />);
           }}
@@ -890,9 +903,9 @@ export function WeekScreen() {
                     routines={routines}
                     selected={b.id === selId || b.id === preview?.id}
                     inactive={(b.kind === 'off') !== (layer === 'off')}
-                    left={GUTTER + dates.indexOf(b.date) * colW}
+                    left={GUTTER + dates.indexOf(b.date) * colW + (lane[b.id] === 'r' ? colW / 2 : 0)}
                     top={(b.start / 60) * hourPx}
-                    width={colW}
+                    width={lane[b.id] ? colW / 2 : colW}
                     height={((b.end - b.start) / 60) * hourPx}
                     onA11yAction={a11yAction}
                   />

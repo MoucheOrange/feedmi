@@ -5,10 +5,10 @@ import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'r
 import { dayLabel, fmtRange, today } from '../../model/time';
 import { isDemo } from '../../multi/pick';
 import { useMulti } from '../../multi/store';
-import { aloneIn, isConfirmed, myMember, pendingFor, SharedSession } from '../../multi/types';
+import { aloneIn, BlockProposal, isConfirmed, myMember, pendingFor, SharedSession } from '../../multi/types';
 import { AccountCard } from '../multi/AccountCard';
 import { FriendsSheet } from '../multi/FriendsSheet';
-import { SharedSheet } from '../multi/SessionSheets';
+import { AskSheet, SharedSheet } from '../multi/SessionSheets';
 import { C, HIT, themed } from '../theme';
 import { openSheet } from '../uiStore';
 
@@ -22,6 +22,7 @@ export function InvitationsScreen() {
   const outbox = useMulti((m) => m.outbox);
   const syncing = useMulti((m) => m.syncing);
   const error = useMulti((m) => m.error);
+  const bprops = useMulti((m) => m.blockProposals);
 
   useEffect(() => {
     useMulti.getState().refresh();
@@ -45,6 +46,7 @@ export function InvitationsScreen() {
   const coming = live.filter((x) => status(x) === 'accepted' && !asks.includes(x)).sort((a, b) => (a.date + a.start).localeCompare(b.date + b.start));
   const declined = live.filter((x) => status(x) === 'declined');
   const incoming = requests.filter((r) => r.toId === me);
+  const inMyWeek = (bprops ?? []).filter((p) => p.ownerId === me).sort((a, b) => (a.date + a.start).localeCompare(b.date + b.start));
 
   return (
     <ScrollView
@@ -98,6 +100,17 @@ export function InvitationsScreen() {
         </View>
       ) : null}
 
+      {inMyWeek.length ? (
+        <View style={{ gap: 6 }}>
+          <Text style={s.section} accessibilityRole="header">
+            Propositions dans ta semaine
+          </Text>
+          {inMyWeek.map((p) => (
+            <AskItem key={p.id} p={p} />
+          ))}
+        </View>
+      ) : null}
+
       <Section title="En attente de ta réponse" list={[...waiting, ...asks]} me={me} empty="Aucune invitation à traiter." />
       <Section title="À venir, déjà dans ta semaine" list={coming} me={me} empty="Rien de prévu avec tes amis pour l’instant. Garde le doigt sur une séance, puis « Inviter »." />
       {declined.length ? <Section title="Refusées" list={declined} me={me} empty="" /> : null}
@@ -119,6 +132,27 @@ function Section({ title, list, me, empty }: { title: string; list: SharedSessio
         </View>
       )}
     </View>
+  );
+}
+
+function AskItem({ p }: { p: BlockProposal }) {
+  const tag = p.targetBlock ? `? ${p.byName} propose de déplacer ce bloc` : `? ${p.byName} te propose ce créneau`;
+  return (
+    <Pressable
+      onPress={() => openSheet(<AskSheet proposalId={p.id} />)}
+      style={({ pressed }) => [s.item, pressed && { backgroundColor: C.soft }]}
+      accessibilityRole="button"
+      accessibilityLabel={`${p.title || 'Proposition'}, ${dayLabel(p.date)}, ${fmtRange(p.start, p.end)}. ${tag}`}
+    >
+      <View style={{ flex: 1, gap: 2 }}>
+        <Text style={s.itemTitle}>? {p.title || 'Proposition'}</Text>
+        <Text style={s.body}>
+          {dayLabel(p.date).replace(/^./, (c) => c.toUpperCase())} · {fmtRange(p.start, p.end)}
+        </Text>
+        <Text style={[s.small, { color: C.ink, fontWeight: '800' }]}>{tag}</Text>
+      </View>
+      <Text style={{ fontSize: 20, color: C.ink3 }}>›</Text>
+    </Pressable>
   );
 }
 

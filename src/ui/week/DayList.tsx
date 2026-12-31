@@ -4,8 +4,8 @@
 import React, { useMemo } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { isLocked } from '../../model/rules';
-import { fmtDuration, fmtHM, isPast } from '../../model/time';
-import { Block, Routine } from '../../model/types';
+import { dayLabel, fmtDuration, fmtHM, isPast } from '../../model/time';
+import { Block, Routine, countsInWeek } from '../../model/types';
 import { C, EVENT_COLOR, HIT, ROUTINE_COLORS, themed } from '../theme';
 import { A11Y_ACTIONS, blockName, spokenRange, spokenTime } from './GridBlock';
 
@@ -58,7 +58,7 @@ export function DayList({
     const list: Item[] = [
       ...day.map((b) => ({ kind: 'block' as const, b, at: b.start })),
       // Aujourd'hui, le créneau libre qui contient l'heure actuelle est coupé en deux autour du repère.
-      ...freeSlots(day).flatMap((f) => {
+      ...freeSlots(day.filter(countsInWeek)).flatMap((f) => {
         const cut = Math.ceil(nowMin / 15) * 15;
         const parts = isToday && f.start < cut && cut < f.end ? [{ start: f.start, end: cut }, { start: cut, end: f.end }] : [f];
         return parts.filter((p) => p.end - p.start >= 15).map((p) => ({ kind: 'free' as const, ...p, at: p.start }));
@@ -98,7 +98,7 @@ export function DayList({
             >
               <Text style={s.time}>{fmtHM(it.start)}</Text>
               <Text style={s.freeText}>
-                Libre jusqu'à {it.end >= 1440 ? 'minuit' : fmtHM(it.end)} · {fmtDuration(it.end - it.start)}
+                Libre jusqu’à {it.end >= 1440 ? 'minuit' : fmtHM(it.end)} · {fmtDuration(it.end - it.start)}
               </Text>
               <Text style={s.freeAdd}>+ Ajouter</Text>
             </Pressable>
@@ -114,21 +114,27 @@ export function DayList({
           tags.push(b.shared.with.length ? `partagée avec ${b.shared.with.join(', ')}` : 'partagée');
           if (b.shared.pending) tags.push('en attente de réponses');
           if (b.shared.question) tags.push('? modification à valider');
+          if (b.shared.open && b.shared.alt)
+            tags.push(
+              `${b.shared.role === 'proposed' ? `? proposé par ${b.shared.by}, actuel` : `? actuel, ${b.shared.by === 'toi' ? 'tu proposes' : `${b.shared.by} propose`}`} : ${dayLabel(b.shared.alt.date)} ${fmtHM(b.shared.alt.start)}–${fmtHM(b.shared.alt.end)}`,
+            );
+        } else if (b.ask) {
+          tags.push(b.ask.move ? `? ${b.ask.by} propose de le déplacer ici (avant : ${dayLabel(b.ask.move.date)} ${fmtHM(b.ask.move.start)})` : `? proposé par ${b.ask.by}`);
         } else if (b.kind === 'event') tags.push('ponctuel');
         if (b.kind === 'off') tags.push('ne compte dans aucune jauge');
         if (b.kind !== 'off' && past) tags.push(b.skipped ? 'pas fait cette fois' : 'fait');
-        if (isLocked(b) && !b.shared) tags.push('verrouillé');
+        if (isLocked(b) && !b.shared && !b.ask) tags.push('verrouillé');
         if (b.note) tags.push(`note : ${b.note}`);
         const sessionPast = past && b.kind !== 'off';
         return (
-          <View key={b.id} style={[s.row, b.kind === 'off' && s.rowOff, b.skipped && { backgroundColor: C.skippedBg }]}>
+          <View key={b.id} style={[s.row, b.kind === 'off' && s.rowOff, b.skipped && { backgroundColor: C.skippedBg }, (b.ask || b.shared?.ghost) && s.rowAsk]}>
             <Pressable
               style={s.rowMain}
               onPress={() => onOpen(b)}
               accessibilityRole="button"
               accessibilityLabel={`${spokenRange(b.start, b.end)}, ${name}, ${tags.join(', ')}`}
               accessibilityHint="Ouvre la fiche. Autres actions dans le menu des actions."
-              accessibilityActions={[...A11Y_ACTIONS, ...(sessionPast ? PAST_ACTIONS : [])]}
+              accessibilityActions={b.shared || b.ask ? [A11Y_ACTIONS[0]] : [...A11Y_ACTIONS, ...(sessionPast ? PAST_ACTIONS : [])]}
               onAccessibilityAction={(e) => onA11yAction(b, e.nativeEvent.actionName)}
             >
               <View style={s.times}>
@@ -145,7 +151,7 @@ export function DayList({
                   ) : null}
                   <Text style={[s.name, b.skipped && { color: C.skippedInk }]} numberOfLines={1}>
                     {name}
-                    {b.shared ? '  ⇄' : isLocked(b) ? '  ⚿' : ''}
+                    {b.ask || b.shared?.ghost ? '  ?' : b.shared ? '  ⇄' : isLocked(b) ? '  ⚿' : ''}
                   </Text>
                 </View>
                 <Text style={s.tags} numberOfLines={2}>
@@ -175,6 +181,7 @@ const s = themed(() =>
     summary: { fontSize: 13, fontWeight: '800', color: C.ink2, paddingHorizontal: 4, paddingBottom: 2 },
     row: { flexDirection: 'row', alignItems: 'center', backgroundColor: C.card, borderRadius: 14, minHeight: 64 },
     rowOff: { backgroundColor: C.offBg, borderWidth: 1.5, borderColor: C.offBorder },
+    rowAsk: { borderWidth: 1.5, borderStyle: 'dashed', borderColor: C.ink3, opacity: 0.8 },
     rowMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, paddingLeft: 12, minHeight: 64 },
     times: { width: 54 },
     time: { width: 54, fontSize: 15, fontWeight: '800', color: C.ink },

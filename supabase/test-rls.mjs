@@ -19,8 +19,9 @@ grant usage on schema auth to authenticated;
 grant execute on function auth.uid() to authenticated, anon;
 `);
 try {
-  await db.exec(readFileSync('/home/claude/dev/app/supabase/migrations/0001_multi.sql', 'utf8'));
-  await db.exec(readFileSync('/home/claude/dev/app/supabase/migrations/0002_durcissement.sql', 'utf8'));
+  await db.exec(readFileSync(new URL('./migrations/0001_multi.sql', import.meta.url), 'utf8'));
+  await db.exec(readFileSync(new URL('./migrations/0002_durcissement.sql', import.meta.url), 'utf8'));
+  await db.exec(readFileSync(new URL('./migrations/0003_propositions_amis.sql', import.meta.url), 'utf8'));
 } catch (e) {
   console.log('MIGRATION:', e.message, e.where ?? '', e.position ?? '');
   process.exit(1);
@@ -116,6 +117,18 @@ ok((await as(B, 'select text from public.notices')).some((n) => n.text.includes(
 ok((await fails(A, 'select public.close_session($1)', [sid])) !== null, 'A, retiré, ne peut pas fermer la séance');
 await as(B, 'select public.close_session($1)', [sid]);
 ok((await as(B, 'select closed from public.shared_sessions where id = $1', [sid]))[0].closed === true, 'B ferme la séance');
+
+// Propositions d'un ami proche dans ma semaine : B est ami proche de A (A lui montre tout)
+const bp = (await as(B, `select public.propose_block($1, null, '2027-01-09', 600, 660, 'Footing') p`, [A]))[0].p;
+ok(!!bp, 'B (ami proche de A) propose un créneau à A');
+ok((await as(A, 'select title from public.block_proposals'))[0]?.title === 'Footing', 'A voit la proposition (« ? »)');
+ok((await as(A, 'select text from public.notices')).some((n) => n.text.includes('te propose un créneau')), 'A est prévenu');
+ok((await fails(Cc, `select public.propose_block($1, null, '2027-01-09', 600, 660, 'X')`, [A])) !== null, 'C (ami simple) ne peut pas proposer');
+ok((await as(D, 'select * from public.block_proposals')).length === 0, 'D ne voit pas les propositions');
+ok((await fails(B, 'select public.answer_block_proposal($1, true)', [bp])) !== null, 'B ne peut pas répondre à sa propre proposition');
+await as(A, 'select public.answer_block_proposal($1, true)', [bp]);
+ok((await as(B, 'select text from public.notices')).some((n) => n.text.includes('a accepté ta proposition')), 'B apprend que A a accepté');
+ok((await as(A, 'select * from public.block_proposals')).length === 0, 'la proposition est réglée');
 
 // Les fonctions de contrôle ne disent rien sur les autres
 ok((await as(D, 'select public.are_friends($1, $2) r', [A, B]))[0].r === false, 'D ne peut pas savoir si A et B sont amis');

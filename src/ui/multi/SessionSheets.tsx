@@ -7,6 +7,7 @@ import { Block } from '../../model/types';
 import { useStore } from '../../model/store';
 import { multi, useMulti } from '../../multi/store';
 import { myTime } from '../../multi/shared';
+import { placeBlock, placeReport, uid } from '../../model/rules';
 import { aloneIn, isConfirmed, myMember, pendingFor, Proposal, SharedSession } from '../../multi/types';
 import { Btn, Check, Chip, Field, Label, Row, Sheet, Stepper, confirm } from '../common/kit';
 import { C, ROUTINE_COLORS, themed } from '../theme';
@@ -104,7 +105,11 @@ export function SharedSheet({ sessionId }: { sessionId: string }) {
   return (
     <Sheet title={s.title}>
       <Text style={s2.when}>{when(t.date, t.start, t.end)}</Text>
-      {t.changed ? <Text style={s2.body}>Tu as choisi cet horaire ; il devient celui de tous quand chacun aura répondu. Horaire actuel : {when(s.date, s.start, s.end)}.</Text> : null}
+      {t.changed ? (
+        <Text style={s2.body}>
+          Tu as choisi cet horaire ; il devient celui de tous quand chacun aura répondu. Horaire actuel : {when(s.date, s.start, s.end)}. Les deux restent affichés dans ta semaine, avec un « ? », d’ici là.
+        </Text>
+      ) : null}
       {!confirmed ? <Text style={s2.body}>En attente : la séance a lieu dès qu’une autre personne accepte.</Text> : null}
 
       {asks.map((p) => (
@@ -305,8 +310,85 @@ function ProposeEditor({
   );
 }
 
-/** Ouvre la bonne fiche pour un bloc partagé de la grille. */
-export const openShared = (b: Block) => b.shared && openSheet(<SharedSheet sessionId={b.shared.sessionId} />);
+/* ---------- Proposition d'un ami proche dans ma semaine ---------- */
+
+/** Un ami proche propose un créneau, ou un autre horaire pour un de mes blocs : j'accepte ou je refuse. */
+export function AskSheet({ proposalId }: { proposalId: string }) {
+  const p = useMulti((m) => (m.blockProposals ?? []).find((x) => x.id === proposalId));
+  const blocks = useStore((st) => st.blocks);
+  const allRoutines = useStore((st) => st.routines);
+  const routines = allRoutines.filter((r) => !r.archived);
+  const guess = routines.find((r) => r.name.toLowerCase() === (p?.title ?? '').toLowerCase());
+  const [rid, setRid] = useState<string | null>(guess?.id ?? null);
+  if (!p) return null;
+  const target = p.targetBlock ? blocks.find((b) => b.id === p.targetBlock) : null;
+  const gone = !!p.targetBlock && !target;
+  const queue = useMulti.getState().queue;
+  const refuse = () => {
+    queue({ k: 'answerAsk', id: p.id, accept: false });
+    closeSheet();
+    say(`Refusée : ${p.byName} est prévenu·e`);
+  };
+  const accept = () => {
+    const st = useStore.getState();
+    const rest = target ? st.blocks.filter((b) => b.id !== target.id) : st.blocks;
+    const nb: Block = target
+      ? { ...target, date: p.date, start: p.start, end: p.end }
+      : { id: uid(), date: p.date, start: p.start, end: p.end, kind: rid ? 'session' : 'event', routineId: rid, title: rid ? undefined : p.title || 'Proposition' };
+    const rep = placeReport(rest, nb);
+    if (rep === 'none') return say('Ce créneau tombe sur un ponctuel verrouillé : déverrouille-le d’abord, ou refuse');
+    st.commit(placeBlock(rest, nb));
+    queue({ k: 'answerAsk', id: p.id, accept: true });
+    closeSheet();
+    say(rep === 'cut' ? 'Acceptée : posée autour de tes ponctuels' : target ? 'Acceptée : le bloc est déplacé' : 'Acceptée : c’est dans ta semaine');
+  };
+  return (
+    <Sheet
+      title={p.title || 'Proposition'}
+      footer={
+        <Row>
+          <Btn label="Refuser" kind="soft" style={{ flex: 1 }} onPress={refuse} />
+          <Btn label="Accepter" style={{ flex: 1 }} onPress={gone ? () => say('Ce bloc n’est plus dans ta semaine : refuse la proposition') : accept} />
+        </Row>
+      }
+    >
+      <Text style={s2.askTitle}>? {target || gone ? `${p.byName} propose de déplacer ce bloc` : `${p.byName} te propose ce créneau`}</Text>
+      {target ? (
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          <View style={s2.box} accessible accessibilityLabel={`Horaire actuel : ${when(target.date, target.start, target.end)}`}>
+            <Text style={s2.boxLabel}>Horaire actuel</Text>
+            <Text style={s2.boxWhen}>{when(target.date, target.start, target.end)}</Text>
+          </View>
+          <View style={[s2.box, { borderColor: C.accent }]} accessible accessibilityLabel={`Proposé : ${when(p.date, p.start, p.end)}`}>
+            <Text style={s2.boxLabel}>Proposé</Text>
+            <Text style={s2.boxWhen}>{when(p.date, p.start, p.end)}</Text>
+          </View>
+        </View>
+      ) : (
+        <Text style={s2.when}>{when(p.date, p.start, p.end)}</Text>
+      )}
+      {gone ? <Text style={s2.warn}>Ce bloc n’est plus dans ta semaine.</Text> : null}
+      {!target && !gone ? (
+        <>
+          <Label>Si tu acceptes, compter dans</Label>
+          <Row wrap gap={6}>
+            <Chip label="Ponctuel" on={!rid} onPress={() => setRid(null)} />
+            {routines.map((r) => (
+              <Chip key={r.id} label={r.name} color={ROUTINE_COLORS[r.color].main} on={rid === r.id} onPress={() => setRid(r.id)} />
+            ))}
+          </Row>
+        </>
+      ) : null}
+      <Text style={s2.small}>
+        {p.byName} te voit en ami·e proche, c’est pour ça qu’elle ou il peut proposer. Rien ne change dans ta semaine tant que tu n’as pas accepté.
+      </Text>
+    </Sheet>
+  );
+}
+
+/** Ouvre la bonne fiche pour un bloc calculé de la grille : séance partagée ou proposition d'un ami. */
+export const openShared = (b: Block) =>
+  b.ask ? openSheet(<AskSheet proposalId={b.ask.proposalId} />) : b.shared ? openSheet(<SharedSheet sessionId={b.shared.sessionId} />) : undefined;
 
 const s = themed(() =>
   StyleSheet.create({

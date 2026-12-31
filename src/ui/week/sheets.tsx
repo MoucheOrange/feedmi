@@ -1,7 +1,7 @@
 // Fiches et menus de l'écran Semaine. Ils s'ouvrent tous au même endroit,
 // en bas de l'écran, et se ferment en touchant à côté.
 import React, { useState } from "react";
-import { Alert, Text, View } from "react-native";
+import { Text, View } from "react-native";
 import {
   isLocked,
   pasteBlocks,
@@ -132,7 +132,7 @@ export function BlockSheet({ blockId, fresh }: { blockId: string; fresh?: boolea
           Une séance peut devenir un ponctuel, et l'inverse. */}
       {d.kind === "off" ? (
         <Text style={{ color: C.ink2, fontSize: 14 }}>
-          Indisponibilité : elle ne compte dans aucune jauge. Les séances et les ponctuels se posent dans l'onglet Routines.
+          Indisponibilité : elle ne compte dans aucune jauge. Les séances et les ponctuels se posent dans l’onglet Routines.
         </Text>
       ) : (
       <>
@@ -365,7 +365,7 @@ export function RoutinePicker({ blockId }: { blockId: string }) {
           <MenuItem key={r.id} label={r.name} onPress={() => pick(r.id)} />
         ))}
       {!routines.length ? (
-        <Text style={{ color: C.ink2 }}>Aucune routine pour l'instant.</Text>
+        <Text style={{ color: C.ink2 }}>Aucune routine pour l’instant.</Text>
       ) : null}
     </Sheet>
   );
@@ -579,7 +579,7 @@ export function DayMenu({ date }: { date: string }) {
         />
       ) : (
         <Text style={{ color: C.ink2 }}>
-          Aucune journée type pour l'instant.
+          Aucune journée type pour l’instant.
         </Text>
       )}
     </Sheet>
@@ -683,7 +683,7 @@ export function Review({ monday }: { monday: string }) {
     >
       <Text style={{ color: C.ink2, lineHeight: 20 }}>
         Semaine {isoWeek(monday)}. Tout ce qui est passé compte comme fait, sauf
-        si tu dis le contraire. Rien n'est reporté.
+        si tu dis le contraire. Rien n’est reporté.
       </Text>
       {!past.length ? (
         <Text style={{ color: C.ink2 }}>

@@ -88,6 +88,21 @@ export type SharedSession = {
   closed?: boolean;
 };
 
+/** Un ami proche propose un créneau dans la semaine de quelqu'un, ou de déplacer un de ses blocs. */
+export type BlockProposal = {
+  id: string;
+  ownerId: string;
+  byId: string;
+  byName: string;
+  /** Bloc à déplacer ; absent pour un nouveau créneau. */
+  targetBlock?: string | null;
+  date: string;
+  start: number;
+  end: number;
+  title?: string | null;
+  createdAt: string;
+};
+
 /** Ce qui s'est passé pendant qu'on n'était pas là : « Karim s'est retiré, vous restez 2 ». */
 export type Notice = { id: string; text: string; at: string; sessionId?: string | null };
 

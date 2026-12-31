@@ -2,8 +2,8 @@
 // Il suit les mêmes règles que le vrai serveur, pour essayer le multi sans compte Supabase.
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { addDays, mondayOf, today } from '../model/time';
-import { Backend, NewSession, Snapshot } from './backend';
-import { Access, FriendBlock, FriendLink, Notice, Profile, SharedSession, proposalAdopted, proposalSettled } from './types';
+import { Backend, NewBlockProposal, NewSession, Snapshot } from './backend';
+import { Access, BlockProposal, FriendBlock, FriendLink, Notice, Profile, SharedSession, proposalAdopted, proposalSettled } from './types';
 
 type User = { id: string; firstName: string; friendCode: string; email?: string };
 type World = {
@@ -18,6 +18,8 @@ type World = {
   sessions: SharedSession[];
   blocks: Record<string, (FriendBlock & { kind: 'session' | 'event' | 'off'; title: string })[]>;
   notices: Record<string, Notice[]>;
+  /** Propositions d'amis proches (ajouté après coup : absent d'un monde déjà enregistré). */
+  bprops?: BlockProposal[];
 };
 
 const KEY = 'feedmi-sim-v1';
@@ -67,6 +69,7 @@ function freshWorld(): World {
     sessions: [],
     blocks: { ludivine: botWeek('ludivine'), karim: botWeek('karim'), ines: botWeek('ines') },
     notices: {},
+    bprops: [],
   };
 }
 
@@ -176,6 +179,9 @@ export class SimBackend implements Backend {
         proposals: [],
         updatedAt: now(),
       });
+      // Et, en amie proche, elle propose un footing dimanche matin dans ta semaine (« ? » à valider).
+      (w.bprops ??= []).push({ id: id(), ownerId: u.id, byId: 'ludivine', byName: 'Ludivine', targetBlock: null, date: addDays(sat, 1), start: 600, end: 660, title: 'Footing', createdAt: now() });
+      this.notify(w, u.id, 'Ludivine te propose un créneau : « Footing ».');
     }
     w.meId = u.id;
     await this.save();
@@ -213,7 +219,7 @@ export class SimBackend implements Backend {
   async snapshot(): Promise<Snapshot> {
     const w = await this.world();
     const me = w.meId;
-    if (!me) return { friends: [], requests: [], sessions: [], notices: [] };
+    if (!me) return { friends: [], requests: [], sessions: [], notices: [], blockProposals: [] };
     const friends = w.friendships
       .filter((f) => f.a === me || f.b === me)
       .map((f) => {
@@ -230,7 +236,8 @@ export class SimBackend implements Backend {
       .filter((r) => r.toId === me || r.fromId === me)
       .map((r) => ({ ...r, fromName: w.users[r.fromId]?.firstName ?? '?', toName: w.users[r.toId]?.firstName ?? '?' }));
     const sessions = w.sessions.filter((s) => s.members.some((m) => m.userId === me) && !s.closed);
-    return { friends, requests, sessions: JSON.parse(JSON.stringify(sessions)), notices: [...(w.notices[me] ?? [])] };
+    const blockProposals = (w.bprops ?? []).filter((p) => p.ownerId === me || p.byId === me).map((p) => ({ ...p }));
+    return { friends, requests, sessions: JSON.parse(JSON.stringify(sessions)), notices: [...(w.notices[me] ?? [])], blockProposals };
   }
   async dismissNotice(nid: string) {
     const w = await this.world();
@@ -423,6 +430,51 @@ export class SimBackend implements Backend {
     if (!s || !p) return;
     p.votes[me] = yes ? 'yes' : 'no';
     this.settle(w, s);
+    await this.save();
+  }
+
+  async proposeBlock(n: NewBlockProposal) {
+    const w = await this.world();
+    const me = await this.meId();
+    // Comme sur le serveur : seulement chez quelqu'un qui me montre toute sa semaine.
+    if (!this.friends(w, me, n.ownerId) || w.access[`${n.ownerId}>${me}`] !== 'close') throw new Error('Seul un ami proche peut proposer un créneau');
+    if (n.end <= n.start) throw new Error('Horaire impossible');
+    const pid = id();
+    const title = n.title?.trim() || null;
+    (w.bprops ??= []).push({ id: pid, ownerId: n.ownerId, byId: me, byName: w.users[me].firstName, targetBlock: n.targetBlock || null, date: n.date, start: n.start, end: n.end, title, createdAt: now() });
+    const name = w.users[me].firstName;
+    this.notify(w, n.ownerId, n.targetBlock ? `${name} propose de déplacer « ${title ?? 'Séance'} ».` : `${name} te propose un créneau : « ${title ?? 'Séance'} ».`);
+    await this.save();
+    const bot = BOTS[n.ownerId];
+    if (bot)
+      this.later(bot.delay, (ww) => {
+        const p = (ww.bprops ?? []).find((x) => x.id === pid);
+        if (!p) return;
+        const yes = bot.vote === 'yes';
+        if (yes) {
+          const list = (ww.blocks[p.ownerId] ??= []);
+          const old = p.targetBlock ? list.find((b) => b.id === p.targetBlock) : null;
+          if (old) Object.assign(old, { date: p.date, start: p.start, end: p.end });
+          else list.push({ id: id(), date: p.date, start: p.start, end: p.end, kind: 'session', title: p.title ?? 'Séance', color: 'teal' });
+        }
+        ww.bprops = (ww.bprops ?? []).filter((x) => x.id !== pid);
+        this.notify(ww, me, `${bot.name} a ${yes ? 'accepté' : 'refusé'} ta proposition « ${p.title ?? 'Séance'} ».`);
+      });
+    return pid;
+  }
+  async answerBlockProposal(pid: string, accept: boolean) {
+    const w = await this.world();
+    const me = await this.meId();
+    const p = (w.bprops ?? []).find((x) => x.id === pid && x.ownerId === me);
+    if (!p) throw new Error('Proposition introuvable');
+    w.bprops = (w.bprops ?? []).filter((x) => x.id !== pid);
+    this.notify(w, p.byId, `${w.users[me].firstName} a ${accept ? 'accepté' : 'refusé'} ta proposition « ${p.title ?? 'Séance'} ».`);
+    await this.save();
+  }
+  async withdrawBlockProposal(pid: string) {
+    const w = await this.world();
+    const me = await this.meId();
+    w.bprops = (w.bprops ?? []).filter((x) => !(x.id === pid && x.byId === me));
     await this.save();
   }
 

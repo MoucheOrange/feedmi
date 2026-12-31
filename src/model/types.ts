@@ -51,6 +51,16 @@ export interface Block {
   alert?: AlertKind | null;
   /** Séance partagée (version 2) : bloc calculé à partir du serveur, jamais rangé dans la semaine perso. */
   shared?: SharedRef;
+  /** Proposition d'un ami proche dans ma semaine (version 2) : bloc calculé, affiché avec un « ? ». */
+  ask?: AskRef;
+}
+
+/** Un ami proche propose un créneau, ou un nouvel horaire pour un de mes blocs. */
+export interface AskRef {
+  proposalId: string;
+  by: string;
+  /** Bloc à déplacer, avec son horaire actuel ; absent pour un nouveau créneau. */
+  move?: { blockId: string; date: string; start: number; end: number } | null;
 }
 
 export interface SharedRef {
@@ -61,9 +71,20 @@ export interface SharedRef {
   pending: boolean;
   /** Une modification attend ma réponse : le bloc affiche un « ? ». */
   question: boolean;
-  /** L'horaire officiel, quand j'ai proposé ou accepté un autre horaire pas encore adopté par tous. */
-  official?: { date: string; start: number; end: number } | null;
+  /** Un changement d'horaire est en cours (tout le monde n'a pas répondu) : les deux horaires s'affichent avec un « ? ». */
+  open?: boolean;
+  /** L'autre horaire du changement en cours, montré à côté et relié à celui-ci. */
+  alt?: { date: string; start: number; end: number } | null;
+  /** Bloc d'accompagnement : l'horaire qui n'est pas le mien pour l'instant. Ne compte ni dans les jauges ni dans les alertes. */
+  ghost?: boolean;
+  /** Qui propose le changement en cours. */
+  by?: string;
+  /** Ce bloc montre-t-il l'horaire actuel (celui de tous) ou l'horaire proposé ? */
+  role?: 'current' | 'proposed';
 }
+
+/** Un bloc calculé qui n'occupe pas vraiment le créneau : il ne compte ni dans les jauges ni dans les alertes. */
+export const countsInWeek = (b: Block) => !b.ask && !b.shared?.ghost;
 
 /** Bloc d'un modèle : sans date. */
 export type TemplateBlock = Omit<Block, 'id' | 'date' | 'skipped' | 'note'>;

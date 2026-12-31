@@ -73,7 +73,7 @@ function TemplatesSection() {
         <Text style={s.section} accessibilityRole="header">
           Semaines et journées types
         </Text>
-        <Text style={s.lead}>Aucune pour l'instant. Dans la semaine, touche le titre ▾ ou un jour ▾ pour en enregistrer une.</Text>
+        <Text style={s.lead}>Aucune pour l’instant. Dans la semaine, touche le titre ▾ ou un jour ▾ pour en enregistrer une.</Text>
       </View>
     );
   }
@@ -277,7 +277,7 @@ export function RoutineEditor({ routine }: { routine?: Routine }) {
             onMinus={() => set({ goal: { ...g, count: Math.max(1, g.count - 1) } })}
             onPlus={() => set({ goal: { ...g, count: g.count + 1 } })}
           />
-          <Label>Durée d'une séance</Label>
+          <Label>Durée d’une séance</Label>
           <Row wrap>
             {[15, 30, 45, 60, 90, 120].map((m) => (
               <Chip key={m} label={fmtDuration(m)} on={g.minutes === m} onPress={() => set({ goal: { ...g, minutes: m } })} />

@@ -5,7 +5,7 @@ import 'react-native-url-polyfill/auto';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import { addDays, today } from '../model/time';
-import { Backend, NewSession, Offline, Snapshot } from './backend';
+import { Backend, NewBlockProposal, NewSession, Offline, Snapshot } from './backend';
 import { Access, FriendBlock, FriendLink, Profile, SharedSession } from './types';
 
 type Row = Record<string, any>;
@@ -77,7 +77,7 @@ export class SupabaseBackend implements Backend {
 
   async snapshot(): Promise<Snapshot> {
     const me = await this.uid();
-    const [access, requests, sessions, notices] = await Promise.all([
+    const [access, requests, sessions, notices, bprops] = await Promise.all([
       this.sb.from('friend_access').select('owner, friend, level, since').then(check),
       this.sb.from('friend_requests').select('id, from_id, to_id, created_at').then(check),
       this.sb
@@ -88,6 +88,7 @@ export class SupabaseBackend implements Backend {
         .eq('closed', false)
         .then(check),
       this.sb.from('notices').select('id, text, at, session_id').order('at', { ascending: false }).limit(50).then(check),
+      this.sb.from('block_proposals').select('id, owner, by_id, target_block, date, start_min, end_min, title, created_at').then(check),
     ]);
     const ids = new Set<string>();
     for (const a of access as Row[]) ids.add(a.owner === me ? a.friend : a.owner);
@@ -150,6 +151,18 @@ export class SupabaseBackend implements Backend {
         }),
       ),
       notices: (notices as Row[]).map((n) => ({ id: n.id, text: n.text, at: n.at, sessionId: n.session_id })),
+      blockProposals: (bprops as Row[]).map((p) => ({
+        id: p.id,
+        ownerId: p.owner,
+        byId: p.by_id,
+        byName: names[p.by_id] ?? '?',
+        targetBlock: p.target_block,
+        date: day(p.date),
+        start: p.start_min,
+        end: p.end_min,
+        title: p.title,
+        createdAt: p.created_at,
+      })),
     };
   }
   async dismissNotice(id: string) {
@@ -216,6 +229,16 @@ export class SupabaseBackend implements Backend {
     await this.rpc('vote', { pid, p_yes: yes });
   }
 
+  async proposeBlock(n: NewBlockProposal) {
+    return this.rpc<string>('propose_block', { p_owner: n.ownerId, p_target: n.targetBlock ?? '', p_date: n.date, p_start: n.start, p_end: n.end, p_title: n.title ?? '' });
+  }
+  async answerBlockProposal(id: string, accept: boolean) {
+    await this.rpc('answer_block_proposal', { pid: id, p_accept: accept });
+  }
+  async withdrawBlockProposal(id: string) {
+    check(await this.sb.from('block_proposals').delete().eq('id', id));
+  }
+
   subscribe(onChange: () => void) {
     let t: ReturnType<typeof setTimeout> | null = null;
     const bump = () => {
@@ -223,7 +246,7 @@ export class SupabaseBackend implements Backend {
       t = setTimeout(onChange, 400);
     };
     const ch = this.sb.channel('feedmi');
-    for (const table of ['shared_sessions', 'session_members', 'proposals', 'proposal_votes', 'notices', 'friend_access', 'friend_requests'])
+    for (const table of ['shared_sessions', 'session_members', 'proposals', 'proposal_votes', 'notices', 'friend_access', 'friend_requests', 'block_proposals'])
       ch.on('postgres_changes' as any, { event: '*', schema: 'public', table }, bump);
     ch.subscribe();
     return () => {

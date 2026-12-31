@@ -11,6 +11,7 @@ const HATCH = { light: require('../../../assets/hatch.png'), dark: require('../.
 export function blockName(b: Block, routines: Routine[]): string {
   if (b.kind === 'off') return 'Indisponible';
   if (b.shared) return b.title || 'Séance partagée';
+  if (b.ask) return b.title || 'Proposition';
   const r = routines.find((x) => x.id === b.routineId);
   if (b.kind === 'event') return b.title || r?.name || 'Événement';
   return r?.name || b.title || 'Séance';
@@ -35,6 +36,16 @@ export function blockA11y(b: Block, routines: Routine[]): string {
     parts.push(b.shared.with.length ? `séance partagée avec ${b.shared.with.join(', ')}` : 'séance partagée');
     if (b.shared.pending) parts.push('en attente de réponses');
     if (b.shared.question) parts.push('une modification attend ta réponse');
+    if (b.shared.open && b.shared.alt) {
+      const other = `${dayLabel(b.shared.alt.date)} ${spokenRange(b.shared.alt.start, b.shared.alt.end)}`;
+      parts.push(
+        b.shared.role === 'proposed'
+          ? `horaire proposé par ${b.shared.by}, pas encore adopté par tous ; horaire actuel : ${other}`
+          : `horaire actuel ; ${b.shared.by === 'toi' ? 'tu proposes' : `${b.shared.by} propose`} ${other}`,
+      );
+    }
+  } else if (b.ask) {
+    parts.push(b.ask.move ? `${b.ask.by} propose de déplacer ce bloc ici, au lieu de ${dayLabel(b.ask.move.date)} ${spokenRange(b.ask.move.start, b.ask.move.end)}` : `proposé par ${b.ask.by}, à accepter ou refuser`);
   } else if (isLocked(b)) parts.push('verrouillé');
   if (b.skipped) parts.push('pas fait cette fois');
   return parts.join(', ');
@@ -65,7 +76,11 @@ interface Props {
   onA11yAction?: (b: Block, action: string) => void;
 }
 
-function GridBlockImpl({ b, routines, left, top, width, height, selected, ghost, inactive, onA11yAction }: Props) {
+function GridBlockImpl({ b, routines, left, top, width, height, selected, ghost: dragGhost, inactive, onA11yAction }: Props) {
+  // Horaire proposé, pas encore adopté (séance partagée en cours de changement, ou proposition d'un ami) :
+  // estompé et en pointillés, comme un aperçu, mais il s'ouvre au toucher.
+  const proposed = !!b.ask || !!b.shared?.ghost;
+  const ghost = dragGhost || proposed;
   const r = routines.find((x) => x.id === b.routineId);
   const col = r ? ROUTINE_COLORS[r.color] : EVENT_COLOR;
   const past = isPast(b.date, b.end);
@@ -74,7 +89,7 @@ function GridBlockImpl({ b, routines, left, top, width, height, selected, ghost,
   const a11y = {
     accessible: true,
     accessibilityLabel: blockA11y(b, routines),
-    accessibilityActions: ghost ? [] : A11Y_ACTIONS,
+    accessibilityActions: dragGhost ? [] : proposed || b.shared ? [A11Y_ACTIONS[0]] : A11Y_ACTIONS,
     onAccessibilityAction: (e: { nativeEvent: { actionName: string } }) => onA11yAction?.(b, e.nativeEvent.actionName),
   };
   const frame = {
@@ -89,7 +104,7 @@ function GridBlockImpl({ b, routines, left, top, width, height, selected, ghost,
   const sel = selected ? { borderWidth: 2.5, borderColor: b.kind === 'off' ? C.ink : col.main } : null;
 
   // Une séance partagée ne s'étire pas au doigt : sa fiche propose l'horaire aux autres.
-  const locked = isLocked(b) || !!b.shared;
+  const locked = isLocked(b) || !!b.shared || !!b.ask;
   // Poignées d'étirement : une barre en haut et en bas, plus marquée quand le bloc est sélectionné.
   // Pas de poignée sur un bloc verrouillé (il ne s'étire pas) ni sur un bloc trop petit.
   const grips = !locked && !ghost && !inactive && height >= 32 && width >= 24;
@@ -105,7 +120,8 @@ function GridBlockImpl({ b, routines, left, top, width, height, selected, ghost,
     />
   );
   // Coin bas droit : ⚿ si verrouillé, ✓ si la séance passée compte comme faite, ○ si « pas fait cette fois ».
-  const marks = `${b.shared ? (b.shared.question ? '? ' : '') + '⇄' : locked ? '⚿' : ''}${past && b.kind !== 'off' && !ghost ? (b.skipped ? '○' : '✓') : ''}`;
+  const asked = !!b.ask || !!b.shared?.question || !!b.shared?.open;
+  const marks = `${asked ? '? ' : ''}${b.shared ? '⇄' : b.ask ? '' : locked ? '⚿' : ''}${past && b.kind !== 'off' && !ghost ? (b.skipped ? '○' : '✓') : ''}`.trim();
   const corner = (color: string) =>
     marks && width >= 18 && height >= 12 ? (
       <Text pointerEvents="none" style={[s.corner, { color }, height < 22 && { bottom: 0, fontSize: 9 }]}>
@@ -170,6 +186,7 @@ function GridBlockImpl({ b, routines, left, top, width, height, selected, ghost,
       ) : null}
       {height >= 40 ? (
         <Text style={[s.sub, { color: col.ink }]} numberOfLines={1}>
+          {proposed ? '? ' : ''}
           {width > 70 ? fmtRange(b.start, b.end) : fmtHM(b.start)}
         </Text>
       ) : null}

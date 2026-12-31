@@ -114,7 +114,7 @@ export function AlertsScreen() {
           />
         ))}
       </Row>
-      <Text style={s.muted}>Les routines ont chacune leur réglage, dans l'onglet Routines.</Text>
+      <Text style={s.muted}>Les routines ont chacune leur réglage, dans l’onglet Routines.</Text>
 
       <Text style={s.section} accessibilityRole="header">Apparence</Text>
       <Row wrap>

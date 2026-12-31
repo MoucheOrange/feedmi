@@ -23,3 +23,19 @@
 - Les séances partagées apparaissent dans la grille, la vue liste, les jauges et les alertes.
 - Testé dans le navigateur avec les amis simulés : tout le parcours passe, sans erreur.
 - Supabase : les modèles d'e-mail demandent un SMTP à soi (offre gratuite). À brancher demain (Brevo ou Resend).
+
+## 31 décembre, phase suivante
+- Lint propre : 0 erreur (`npx expo lint`). Les 34 avertissements restants viennent des règles du React Compiler,
+  qui n'est pas activé dans FeedMi (les gestes lisent l'état par une référence, c'est voulu).
+- **Propositions d'un ami proche** : depuis « Sa semaine », proposer un créneau ou « Déplacer ? » un de ses blocs.
+  Chez l'autre : bloc « ? » en pointillés dans la grille et la liste, section « Propositions dans ta semaine »,
+  fiche Accepter / Refuser (choix de la jauge, ou Ponctuel ; ancien et nouvel horaire pour un déplacement).
+  Rien ne change tant qu'on n'a pas accepté ; l'autre est prévenu. Mes propositions en attente se retirent.
+  Migration **0003_propositions_amis.sql**, testée en local (42 tests de la base passent) —
+  **pas encore installée sur Supabase** : elle attend ton accord.
+- **Changement d'horaire en cours** : l'ancien et le nouvel horaire s'affichent tous les deux, côte à côte
+  dans la colonne, avec un « ? » et le lecteur d'écran dit lequel est l'actuel et lequel est proposé.
+  Seul le mien compte dans les jauges et les alertes.
+- README réécrit pour la V2 : `.env`, migrations, SMTP Brevo/Resend pour le code à 6 chiffres, tests.
+- Vérifié : types, lint, 31 tests multi, 42 tests de la base, 11 tests ponctuels, parcours navigateur sans erreur,
+  paquet Android (1263 modules).

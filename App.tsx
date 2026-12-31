@@ -14,6 +14,7 @@ import { getBackend } from './src/multi/pick';
 import { sharedBlocks } from './src/multi/shared';
 import { useMulti } from './src/multi/store';
 import { myMember, pendingFor } from './src/multi/types';
+import { countsInWeek } from './src/model/types';
 import { today } from './src/model/time';
 import { RoutinesScreen } from './src/ui/screens/RoutinesScreen';
 import { C, HIT, Scheme, setScheme, themed } from './src/ui/theme';
@@ -59,7 +60,8 @@ function Root() {
     const day = today();
     return (
       m.sessions.filter((x) => !x.closed && x.date >= day && (myMember(x, me)?.status === 'invited' || pendingFor(x, me).length > 0)).length +
-      m.requests.filter((r) => r.toId === me).length
+      m.requests.filter((r) => r.toId === me).length +
+      (m.blockProposals ?? []).filter((p) => p.ownerId === me).length
     );
   });
   const system = useColorScheme();
@@ -88,7 +90,7 @@ function Root() {
       const m = useMulti.getState();
       // Les séances partagées sonnent comme les autres.
       const shared = sharedBlocks(m.sessions, m.profile?.id, m.shares);
-      rescheduleAll(computeAlerts([...blocks, ...shared], routines, settings)).catch(() => {});
+      rescheduleAll(computeAlerts([...blocks, ...shared.filter(countsInWeek)], routines, settings)).catch(() => {});
     };
     run();
     const bump = () => {

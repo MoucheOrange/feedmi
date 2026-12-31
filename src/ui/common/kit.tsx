@@ -12,8 +12,8 @@ import {
   View,
   ViewStyle,
   findNodeHandle,
+  Alert,
 } from 'react-native';
-import { Alert } from 'react-native';
 import { C, HIT, R, themed } from '../theme';
 import { closeSheet, useUI } from '../uiStore';
 

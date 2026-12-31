@@ -3,9 +3,9 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
-import { Backend, NewSession, Offline, Snapshot } from './backend';
+import { Backend, NewBlockProposal, NewSession, Offline, Snapshot } from './backend';
 import { getBackend } from './pick';
-import { Access, Friend, FriendRequest, MyShare, Notice, Profile, SharedSession } from './types';
+import { Access, BlockProposal, Friend, FriendRequest, MyShare, Notice, Profile, SharedSession } from './types';
 
 type Op =
   | { k: 'respond'; sessionId: string; accept: boolean }
@@ -14,7 +14,9 @@ type Op =
   | { k: 'propose'; sessionId: string; date: string; start: number; end: number; replyTo?: string | null }
   | { k: 'vote'; sessionId: string; proposalId: string; yes: boolean }
   | { k: 'access'; friendId: string; level: Access }
-  | { k: 'dismiss'; noticeId: string };
+  | { k: 'dismiss'; noticeId: string }
+  | { k: 'answerAsk'; id: string; accept: boolean }
+  | { k: 'withdrawAsk'; id: string };
 
 type Queued = Op & { qid: string; tries: number };
 
@@ -25,6 +27,8 @@ type MultiState = {
   requests: FriendRequest[];
   sessions: SharedSession[];
   notices: Notice[];
+  /** Propositions d'amis proches dans ma semaine (« ? »), et les miennes chez eux. */
+  blockProposals: BlockProposal[];
   /** Mes choix privés par séance partagée : la jauge où elle compte. */
   shares: Record<string, MyShare>;
   outbox: Queued[];
@@ -97,6 +101,10 @@ function applyLocal(st: MultiState, op: Op): Partial<MultiState> {
       return { friends: st.friends.map((f) => (f.id === op.friendId ? { ...f, iGive: op.level } : f)) };
     case 'dismiss':
       return { notices: st.notices.filter((n) => n.id !== op.noticeId) };
+    case 'answerAsk':
+      return { blockProposals: st.blockProposals.filter((p) => p.id !== op.id) };
+    case 'withdrawAsk':
+      return { blockProposals: st.blockProposals.filter((p) => p.id !== op.id) };
   }
 }
 
@@ -117,6 +125,10 @@ async function send(b: Backend, op: Op) {
       return b.setAccess(op.friendId, op.level);
     case 'dismiss':
       return b.dismissNotice(op.noticeId);
+    case 'answerAsk':
+      return b.answerBlockProposal(op.id, op.accept);
+    case 'withdrawAsk':
+      return b.withdrawBlockProposal(op.id);
   }
 }
 
@@ -129,6 +141,7 @@ export const useMulti = create<MultiState>()(
       requests: [],
       sessions: [],
       notices: [],
+      blockProposals: [],
       shares: {},
       outbox: [],
       online: true,
@@ -136,7 +149,7 @@ export const useMulti = create<MultiState>()(
       lastSync: null,
       error: null,
 
-      setProfile: (p) => set(p ? { profile: p } : { profile: null, friends: [], requests: [], sessions: [], notices: [], outbox: [], shares: {} }),
+      setProfile: (p) => set(p ? { profile: p } : { profile: null, friends: [], requests: [], sessions: [], notices: [], blockProposals: [], outbox: [], shares: {} }),
       setShare: (sessionId, routineId) => set({ shares: { ...get().shares, [sessionId]: { routineId } } }),
 
       queue: (op) => {
@@ -181,7 +194,7 @@ export const useMulti = create<MultiState>()(
           // Ce qui attend encore dans la file reste appliqué par-dessus la réponse du serveur.
           let st: MultiState = { ...get(), profile: me, ...snap };
           for (const op of get().outbox) st = { ...st, ...applyLocal(st, op) };
-          set({ profile: me, friends: st.friends, requests: st.requests, sessions: st.sessions, notices: st.notices, online: true, lastSync: now() });
+          set({ profile: me, friends: st.friends, requests: st.requests, sessions: st.sessions, notices: st.notices, blockProposals: st.blockProposals ?? [], online: true, lastSync: now() });
         } catch (e) {
           if (e instanceof Offline) set({ online: false });
           else set({ error: e instanceof Error ? e.message : String(e) });
@@ -197,6 +210,7 @@ export const useMulti = create<MultiState>()(
         requests: s.requests,
         sessions: s.sessions,
         notices: s.notices,
+        blockProposals: s.blockProposals,
         shares: s.shares,
         outbox: s.outbox,
         lastSync: s.lastSync,
@@ -236,4 +250,9 @@ export const multi = {
     return name;
   },
   friendWeek: (id: string, from: string, to: string) => getBackend().friendWeek(id, from, to),
+  async proposeBlock(n: NewBlockProposal) {
+    const id = await getBackend().proposeBlock(n);
+    await useMulti.getState().refresh();
+    return id;
+  },
 };
