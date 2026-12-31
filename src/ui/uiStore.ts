@@ -1,4 +1,5 @@
 // État d'interface éphémère : feuille ouverte, bulle de retour, mesures.
+import { frenchSpaces } from '../model/text';
 import { ReactNode } from 'react';
 import { AccessibilityInfo } from 'react-native';
 import { create } from 'zustand';
@@ -21,7 +22,8 @@ export const useUI = create<UI>()((set) => ({
   bottomInset: 0,
   openSheet: (n) => set({ sheet: n }),
   closeSheet: () => set({ sheet: null }),
-  say: (text) => {
+  say: (raw) => {
+    const text = frenchSpaces(raw);
     set({ bubble: { text, key: Date.now() } });
     AccessibilityInfo.announceForAccessibility(text);
   },

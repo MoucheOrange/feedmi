@@ -3,6 +3,7 @@
 import React, { useEffect } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { dayLabel, fmtRange, today } from '../../model/time';
+import { frenchSpaces } from '../../model/text';
 import { isDemo } from '../../multi/pick';
 import { useMulti } from '../../multi/store';
 import { aloneIn, BlockProposal, isConfirmed, myMember, pendingFor, SharedSession } from '../../multi/types';
@@ -83,10 +84,24 @@ export function InvitationsScreen() {
 
       {notices.length ? (
         <View style={{ gap: 6 }}>
-          <Text style={s.section}>Nouvelles</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+            <Text style={[s.section, { flex: 1 }]} accessibilityRole="header">
+              Nouvelles
+            </Text>
+            {notices.length > 1 ? (
+              <Pressable
+                onPress={() => notices.forEach((n) => useMulti.getState().queue({ k: 'dismiss', noticeId: n.id }))}
+                style={s.clearAll}
+                accessibilityRole="button"
+                accessibilityLabel={`Tout effacer, ${notices.length} nouvelles`}
+              >
+                <Text style={s.clearAllText}>Tout effacer</Text>
+              </Pressable>
+            ) : null}
+          </View>
           {notices.slice(0, 6).map((n) => (
             <View key={n.id} style={s.notice}>
-              <Text style={[s.body, { flex: 1, color: C.ink }]}>{n.text}</Text>
+              <Text style={[s.body, { flex: 1, color: C.ink }]}>{frenchSpaces(n.text)}</Text>
               <Pressable
                 onPress={() => useMulti.getState().queue({ k: 'dismiss', noticeId: n.id })}
                 style={s.close}
@@ -204,6 +219,8 @@ const s = themed(() =>
     body: { fontSize: 14, color: C.ink2, lineHeight: 20 },
     small: { fontSize: 13, color: C.ink2 },
     demo: { fontSize: 13, color: C.ink2, backgroundColor: C.soft, borderRadius: 10, padding: 10 },
+    clearAll: { minHeight: HIT, justifyContent: 'center', paddingHorizontal: 8 },
+    clearAllText: { fontSize: 13, fontWeight: '800', color: C.ink },
     section: { fontSize: 13, fontWeight: '800', color: C.ink2, textTransform: 'uppercase', letterSpacing: 0.5 },
     empty: { borderWidth: 1.5, borderStyle: 'dashed', borderColor: C.hourLine, borderRadius: 14, padding: 16 },
     item: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: C.card, borderRadius: 14, padding: 14, minHeight: 72 },
