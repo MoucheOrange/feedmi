@@ -13,3 +13,13 @@
 - Base installée sur Supabase (migrations 0001 et 0002), règles d'accès actives sur les 10 tables,
   avis de sécurité traité ; création du profil vérifiée sur le vrai serveur. 34 tests locaux passent.
 - À faire par Mouche dans Supabase : modèle d'e-mail « Magic Link » → ajouter {{ .Token }} pour recevoir un code à 6 chiffres.
+
+## 31 décembre, 18 h (relance 1)
+- Écrans faits : connexion (prénom, e-mail, code), Amis (mon code, lien 7 jours, ajout par code,
+  simple/proche, semaine d'un ami, retirer, compte), onglet Invitations (nouvelles, en attente,
+  à venir, refusées, pastille sur l'onglet), fiche d'invitation (jauge proposée d'après l'étiquette),
+  fiche de séance partagée (participants, jauge, proposer un horaire, « ? » avec Ancien/Proposé,
+  contre-proposition, me retirer, dernier participant), « Inviter » dans la roue.
+- Les séances partagées apparaissent dans la grille, la vue liste, les jauges et les alertes.
+- Testé dans le navigateur avec les amis simulés : tout le parcours passe, sans erreur.
+- Supabase : les modèles d'e-mail demandent un SMTP à soi (offre gratuite). À brancher demain (Brevo ou Resend).

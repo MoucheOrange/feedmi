@@ -49,6 +49,20 @@ export interface Block {
   note?: string;
   /** Alerte propre au bloc ; null = celle de la routine ou du type. */
   alert?: AlertKind | null;
+  /** Séance partagée (version 2) : bloc calculé à partir du serveur, jamais rangé dans la semaine perso. */
+  shared?: SharedRef;
+}
+
+export interface SharedRef {
+  sessionId: string;
+  /** Les autres participants qui viennent. */
+  with: string[];
+  /** Pas encore deux acceptations : l'invitation attend des réponses. */
+  pending: boolean;
+  /** Une modification attend ma réponse : le bloc affiche un « ? ». */
+  question: boolean;
+  /** L'horaire officiel, quand j'ai proposé ou accepté un autre horaire pas encore adopté par tous. */
+  official?: { date: string; start: number; end: number } | null;
 }
 
 /** Bloc d'un modèle : sans date. */

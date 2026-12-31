@@ -110,10 +110,14 @@ export function DayList({
         const past = isPast(b.date, b.end);
         const name = blockName(b, routines);
         const tags: string[] = [fmtDuration(b.end - b.start)];
-        if (b.kind === 'event') tags.push('ponctuel');
+        if (b.shared) {
+          tags.push(b.shared.with.length ? `partagée avec ${b.shared.with.join(', ')}` : 'partagée');
+          if (b.shared.pending) tags.push('en attente de réponses');
+          if (b.shared.question) tags.push('? modification à valider');
+        } else if (b.kind === 'event') tags.push('ponctuel');
         if (b.kind === 'off') tags.push('ne compte dans aucune jauge');
         if (b.kind !== 'off' && past) tags.push(b.skipped ? 'pas fait cette fois' : 'fait');
-        if (isLocked(b)) tags.push('verrouillé');
+        if (isLocked(b) && !b.shared) tags.push('verrouillé');
         if (b.note) tags.push(`note : ${b.note}`);
         const sessionPast = past && b.kind !== 'off';
         return (
@@ -141,7 +145,7 @@ export function DayList({
                   ) : null}
                   <Text style={[s.name, b.skipped && { color: C.skippedInk }]} numberOfLines={1}>
                     {name}
-                    {isLocked(b) ? '  ⚿' : ''}
+                    {b.shared ? '  ⇄' : isLocked(b) ? '  ⚿' : ''}
                   </Text>
                 </View>
                 <Text style={s.tags} numberOfLines={2}>

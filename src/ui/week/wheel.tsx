@@ -41,7 +41,7 @@ const ITEMS: Record<WheelKey, WheelItem> = {
   edit: { key: 'edit', label: 'Modifier', glyph: '✎' },
   dup: { key: 'dup', label: 'Dupliquer', glyph: '⧉' },
   proj: { key: 'proj', label: 'Routine', glyph: '◉' },
-  inv: { key: 'inv', label: 'Inviter', glyph: '➚', disabled: true },
+  inv: { key: 'inv', label: 'Inviter', glyph: '➚' },
   lock: { key: 'lock', label: 'Verrou', glyph: '⚿', hold: true },
   del: { key: 'del', label: 'Suppr.', glyph: '✕', hold: true },
   done: { key: 'done', label: 'Fait', glyph: '✓' },

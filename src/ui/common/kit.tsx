@@ -130,12 +130,18 @@ export function Field({
   onChange,
   placeholder,
   multiline,
+  keyboard,
+  autoCapitalize,
+  maxLength,
 }: {
   label: string;
   value: string;
   onChange: (t: string) => void;
   placeholder?: string;
   multiline?: boolean;
+  keyboard?: 'default' | 'email-address' | 'number-pad';
+  autoCapitalize?: 'none' | 'sentences' | 'words' | 'characters';
+  maxLength?: number;
 }) {
   return (
     <View style={{ gap: 6 }}>
@@ -147,6 +153,10 @@ export function Field({
         placeholder={placeholder}
         placeholderTextColor={C.ink3}
         multiline={multiline}
+        keyboardType={keyboard}
+        autoCapitalize={autoCapitalize}
+        autoCorrect={keyboard ? false : undefined}
+        maxLength={maxLength}
         style={[s.input, multiline && { minHeight: 72, textAlignVertical: 'top', paddingTop: 12 }]}
       />
     </View>

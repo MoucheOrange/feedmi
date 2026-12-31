@@ -10,6 +10,7 @@ const HATCH = { light: require('../../../assets/hatch.png'), dark: require('../.
 
 export function blockName(b: Block, routines: Routine[]): string {
   if (b.kind === 'off') return 'Indisponible';
+  if (b.shared) return b.title || 'Séance partagée';
   const r = routines.find((x) => x.id === b.routineId);
   if (b.kind === 'event') return b.title || r?.name || 'Événement';
   return r?.name || b.title || 'Séance';
@@ -30,7 +31,11 @@ export const spokenRange = (start: number, end: number) => `de ${spokenTime(star
 export function blockA11y(b: Block, routines: Routine[]): string {
   const parts = [blockName(b, routines), dayLabel(b.date), spokenRange(b.start, b.end)];
   if (b.kind === 'event') parts.push('événement ponctuel');
-  if (isLocked(b)) parts.push('verrouillé');
+  if (b.shared) {
+    parts.push(b.shared.with.length ? `séance partagée avec ${b.shared.with.join(', ')}` : 'séance partagée');
+    if (b.shared.pending) parts.push('en attente de réponses');
+    if (b.shared.question) parts.push('une modification attend ta réponse');
+  } else if (isLocked(b)) parts.push('verrouillé');
   if (b.skipped) parts.push('pas fait cette fois');
   return parts.join(', ');
 }
@@ -72,10 +77,19 @@ function GridBlockImpl({ b, routines, left, top, width, height, selected, ghost,
     accessibilityActions: ghost ? [] : A11Y_ACTIONS,
     onAccessibilityAction: (e: { nativeEvent: { actionName: string } }) => onA11yAction?.(b, e.nativeEvent.actionName),
   };
-  const frame = { left: left + 1.5, top, width: width - 3, height: Math.max(height - 1, 7), ...(inactive ? { opacity: 0.45 } : null) };
+  const frame = {
+    left: left + 1.5,
+    top,
+    width: width - 3,
+    height: Math.max(height - 1, 7),
+    ...(inactive ? { opacity: 0.45 } : null),
+    // Invitation pas encore acceptée par quelqu'un d'autre : bloc estompé.
+    ...(b.shared?.pending ? { opacity: 0.6 } : null),
+  };
   const sel = selected ? { borderWidth: 2.5, borderColor: b.kind === 'off' ? C.ink : col.main } : null;
 
-  const locked = isLocked(b);
+  // Une séance partagée ne s'étire pas au doigt : sa fiche propose l'horaire aux autres.
+  const locked = isLocked(b) || !!b.shared;
   // Poignées d'étirement : une barre en haut et en bas, plus marquée quand le bloc est sélectionné.
   // Pas de poignée sur un bloc verrouillé (il ne s'étire pas) ni sur un bloc trop petit.
   const grips = !locked && !ghost && !inactive && height >= 32 && width >= 24;
@@ -91,7 +105,7 @@ function GridBlockImpl({ b, routines, left, top, width, height, selected, ghost,
     />
   );
   // Coin bas droit : ⚿ si verrouillé, ✓ si la séance passée compte comme faite, ○ si « pas fait cette fois ».
-  const marks = `${locked ? '⚿' : ''}${past && b.kind !== 'off' && !ghost ? (b.skipped ? '○' : '✓') : ''}`;
+  const marks = `${b.shared ? (b.shared.question ? '? ' : '') + '⇄' : locked ? '⚿' : ''}${past && b.kind !== 'off' && !ghost ? (b.skipped ? '○' : '✓') : ''}`;
   const corner = (color: string) =>
     marks && width >= 18 && height >= 12 ? (
       <Text pointerEvents="none" style={[s.corner, { color }, height < 22 && { bottom: 0, fontSize: 9 }]}>

@@ -179,6 +179,17 @@ export class SimBackend implements Backend {
     }
     w.meId = u.id;
     await this.save();
+    // Karim répond à l'invitation de Ludivine un peu plus tard : il ne vient pas.
+    this.later(6000, (ww) => {
+      for (const s of ww.sessions) {
+        const k = s.members.find((m) => m.userId === 'karim' && m.status === 'invited');
+        if (k && s.organizerId === 'ludivine') {
+          k.status = 'declined';
+          this.settle(ww, s);
+          if (s.members.some((m) => m.userId === u!.id && m.status === 'accepted')) this.notify(ww, u!.id, `Karim ne vient pas à « ${s.title} ».`, s.id);
+        }
+      }
+    });
     return { id: u.id, firstName: u.firstName, friendCode: u.friendCode, email: u.email };
   }
   async signOut() {
