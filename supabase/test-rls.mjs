@@ -20,6 +20,7 @@ grant execute on function auth.uid() to authenticated, anon;
 `);
 try {
   await db.exec(readFileSync('/home/claude/dev/app/supabase/migrations/0001_multi.sql', 'utf8'));
+  await db.exec(readFileSync('/home/claude/dev/app/supabase/migrations/0002_durcissement.sql', 'utf8'));
 } catch (e) {
   console.log('MIGRATION:', e.message, e.where ?? '', e.position ?? '');
   process.exit(1);
@@ -115,6 +116,11 @@ ok((await as(B, 'select text from public.notices')).some((n) => n.text.includes(
 ok((await fails(A, 'select public.close_session($1)', [sid])) !== null, 'A, retiré, ne peut pas fermer la séance');
 await as(B, 'select public.close_session($1)', [sid]);
 ok((await as(B, 'select closed from public.shared_sessions where id = $1', [sid]))[0].closed === true, 'B ferme la séance');
+
+// Les fonctions de contrôle ne disent rien sur les autres
+ok((await as(D, 'select public.are_friends($1, $2) r', [A, B]))[0].r === false, 'D ne peut pas savoir si A et B sont amis');
+ok((await as(D, 'select public.is_member($1, $2) r', [sid, B]))[0].r === false, 'D ne peut pas savoir qui participe à une séance');
+ok((await fails(A, 'select public.make_friend_code($1)', ['x'])) !== null, 'fonction interne fermée à l’app');
 
 // Retirer un ami, supprimer son compte
 await as(A, 'select public.remove_friend($1)', [Cc]);

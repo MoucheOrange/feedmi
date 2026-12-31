@@ -10,3 +10,6 @@
 - En attente : installation de la base sur Supabase (le connecteur demande ta validation),
   droit d'écriture GitHub sur routine-is-cool.
 - Nouveau dépôt GitHub : MoucheOrange/feedmi. `main` = version 1, `v2` = travail de la nuit.
+- Base installée sur Supabase (migrations 0001 et 0002), règles d'accès actives sur les 10 tables,
+  avis de sécurité traité ; création du profil vérifiée sur le vrai serveur. 34 tests locaux passent.
+- À faire par Mouche dans Supabase : modèle d'e-mail « Magic Link » → ajouter {{ .Token }} pour recevoir un code à 6 chiffres.
