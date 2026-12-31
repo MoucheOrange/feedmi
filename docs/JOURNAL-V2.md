@@ -31,8 +31,8 @@
   Chez l'autre : bloc « ? » en pointillés dans la grille et la liste, section « Propositions dans ta semaine »,
   fiche Accepter / Refuser (choix de la jauge, ou Ponctuel ; ancien et nouvel horaire pour un déplacement).
   Rien ne change tant qu'on n'a pas accepté ; l'autre est prévenu. Mes propositions en attente se retirent.
-  Migration **0003_propositions_amis.sql**, testée en local (42 tests de la base passent) —
-  **pas encore installée sur Supabase** : elle attend ton accord.
+  Migration **0003_propositions_amis.sql**, testée en local (42 tests de la base passent),
+  installée sur Supabase avec ton accord (règles d'accès actives, fermée aux visiteurs non connectés, temps réel branché).
 - **Changement d'horaire en cours** : l'ancien et le nouvel horaire s'affichent tous les deux, côte à côte
   dans la colonne, avec un « ? » et le lecteur d'écran dit lequel est l'actuel et lequel est proposé.
   Seul le mien compte dans les jauges et les alertes.
