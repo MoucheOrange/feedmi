@@ -51,3 +51,7 @@
 - Quand tu réponds à une proposition d'ami, son message « X te propose… » s'efface avec, au lieu de rester dans les nouvelles.
 - Vérifié : types, lint sans erreur, tests multi, parcours navigateur, paquet Android. Poussé sur v2, aperçu à jour.
 - 22 h (relance 5) : texte de la semaine d’un ami simple reformulé (« te montre seulement ses moments occupés, sans le détail »). Connexion relue, rien à changer.
+
+## 1er janvier
+- Sur le web, la confirmation (ex. « Supprimer ce bloc ? ») s'affiche dans l'app au lieu d'une fenêtre du navigateur, bloquée dans l'aperçu.
+- Sur un grand écran, l'app garde la largeur d'un téléphone (430 px), centrée, au lieu d'étirer chaque bouton sur toute la fenêtre.

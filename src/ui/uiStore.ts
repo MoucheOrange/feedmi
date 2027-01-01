@@ -7,6 +7,8 @@ import { create } from 'zustand';
 interface UI {
   sheet: ReactNode | null;
   bubble: { text: string; key: number } | null;
+  /** Question de confirmation affichée dans l'app (sur le web, où les fenêtres du navigateur peuvent être bloquées). */
+  ask: { title: string; message?: string; onOk: () => void; okLabel: string; cancelLabel: string } | null;
   /** Position de la vue racine dans la fenêtre (pour la roue). */
   root: { x: number; y: number; w: number; h: number };
   bottomInset: number;
@@ -18,6 +20,7 @@ interface UI {
 export const useUI = create<UI>()((set) => ({
   sheet: null,
   bubble: null,
+  ask: null,
   root: { x: 0, y: 0, w: 0, h: 0 },
   bottomInset: 0,
   openSheet: (n) => set({ sheet: n }),

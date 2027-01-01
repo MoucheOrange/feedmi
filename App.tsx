@@ -2,12 +2,12 @@
 import * as Notifications from 'expo-notifications';
 import { StatusBar } from 'expo-status-bar';
 import React, { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, AppState, Pressable, StyleSheet, Text, View, useColorScheme } from 'react-native';
+import { ActivityIndicator, AppState, Platform, Pressable, StyleSheet, Text, View, useColorScheme, useWindowDimensions } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { computeAlerts, rescheduleAll, setupChannels } from './src/model/alerts';
 import { useStore } from './src/model/store';
-import { BubbleHost } from './src/ui/common/kit';
+import { BubbleHost, ConfirmHost } from './src/ui/common/kit';
 import { AlertsScreen } from './src/ui/screens/AlertsScreen';
 import { InvitationsScreen } from './src/ui/screens/InvitationsScreen';
 import { getBackend } from './src/multi/pick';
@@ -46,6 +46,7 @@ export default function App() {
 
 function Root() {
   const insets = useSafeAreaInsets();
+  const { width: winW } = useWindowDimensions();
   const hydrated = useStore((s) => s.hydrated);
   const [tab, setTab] = useState<Tab>('Semaine');
   const sheet = useUI((u) => u.sheet);
@@ -161,8 +162,12 @@ function Root() {
     );
   }
 
+  // Sur un grand écran (aperçu sur PC), l'app garde la largeur d'un téléphone, centrée,
+  // au lieu d'étirer chaque bouton sur toute la largeur de la fenêtre.
+  const wide = Platform.OS === 'web' && winW > 700;
   return (
-    <View key={scheme} ref={rootRef} style={{ flex: 1, backgroundColor: C.bg }} onLayout={measure} collapsable={false}>
+    <View style={[{ flex: 1 }, wide && s.desk]}>
+    <View key={scheme} ref={rootRef} style={[{ flex: 1, backgroundColor: C.bg }, wide && s.deskPhone]} onLayout={measure} collapsable={false}>
       <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
       <View style={{ flex: 1, paddingTop: insets.top }} importantForAccessibility={hideBehind}>
         {tab === 'Semaine' ? <WeekScreen /> : tab === 'Routines' ? <RoutinesScreen /> : tab === 'Avertisseur' ? <AlertsScreen /> : <InvitationsScreen />}
@@ -194,11 +199,15 @@ function Root() {
       <BubbleHost />
       <WheelHost />
       {sheet}
+      <ConfirmHost />
+    </View>
     </View>
   );
 }
 
 const s = themed(() => StyleSheet.create({
+  desk: { backgroundColor: C.soft, alignItems: 'center' },
+  deskPhone: { width: 430, maxWidth: '100%', borderLeftWidth: 1, borderRightWidth: 1, borderColor: C.line, overflow: 'hidden' },
   tabbar: { flexDirection: 'row', backgroundColor: C.card, borderTopWidth: 1, borderColor: C.line, paddingTop: 6 },
   tab: { flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: HIT },
   tabMark: { width: 22, height: 4, borderRadius: 2, marginBottom: 5, backgroundColor: 'transparent' },

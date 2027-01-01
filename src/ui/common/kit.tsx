@@ -243,6 +243,36 @@ export function MenuItem({ label, onPress, danger, sub }: { label: string; onPre
 }
 
 /** Bulle de retour compacte, au-dessus de la barre d'onglets, jamais sur un bouton. */
+/** La question de confirmation, par-dessus tout le reste (version web de la boîte d'alerte du téléphone). */
+export function ConfirmHost() {
+  const ask = useUI((u) => u.ask);
+  if (!ask) return null;
+  const close = () => useUI.setState({ ask: null });
+  return (
+    <View style={s.askBack} accessibilityViewIsModal>
+      <Pressable style={StyleSheet.absoluteFill} onPress={close} accessibilityLabel={ask.cancelLabel} accessibilityRole="button" />
+      <View style={s.askCard} accessibilityRole="alert">
+        <Text style={s.askTitle} accessibilityRole="header">
+          {ask.title}
+        </Text>
+        {ask.message ? <Text style={s.askBody}>{ask.message}</Text> : null}
+        <View style={{ flexDirection: 'row', gap: 8, marginTop: 4 }}>
+          <Btn label={ask.cancelLabel} kind="soft" style={{ flex: 1 }} onPress={close} />
+          <Btn
+            label={ask.okLabel}
+            kind="danger"
+            style={{ flex: 1 }}
+            onPress={() => {
+              close();
+              ask.onOk();
+            }}
+          />
+        </View>
+      </View>
+    </View>
+  );
+}
+
 export function BubbleHost() {
   const bubble = useUI((u) => u.bubble);
   const [shown, setShown] = useState<string | null>(null);
@@ -263,6 +293,10 @@ export function BubbleHost() {
 }
 
 const s = themed(() => StyleSheet.create({
+  askBack: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.45)', alignItems: 'center', justifyContent: 'center', padding: 24, zIndex: 50 },
+  askCard: { width: '100%', maxWidth: 360, backgroundColor: C.card, borderRadius: 18, padding: 18, gap: 8 },
+  askTitle: { fontSize: 18, fontWeight: '800', color: C.ink },
+  askBody: { fontSize: 15, lineHeight: 21, color: C.ink2 },
   btn: { minHeight: HIT, borderRadius: 14, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
   btnText: { fontSize: 16, fontWeight: '800' },
   chip: { minHeight: 40, paddingHorizontal: 14, borderRadius: 999, justifyContent: 'center' },
@@ -321,7 +355,8 @@ export function screenReaderOn(): Promise<boolean> {
 /** Demande de confirmation : la boîte native sur le téléphone, celle du navigateur ailleurs. */
 export function confirm(title: string, message: string | undefined, onOk: () => void, okLabel = 'Supprimer', cancelLabel = 'Garder') {
   if (Platform.OS === 'web') {
-    if (typeof window !== 'undefined' && window.confirm(message ? `${title}\n\n${message}` : title)) onOk();
+    // Pas de window.confirm : dans l'aperçu (et certains navigateurs), ces fenêtres sont bloquées.
+    useUI.setState({ ask: { title, message, onOk, okLabel, cancelLabel } });
     return;
   }
   Alert.alert(title, message, [
