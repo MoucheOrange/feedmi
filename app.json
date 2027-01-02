@@ -37,6 +37,12 @@
     ],
     "web": {
       "favicon": "./assets/favicon.png"
+    },
+    "owner": "winslow.furter",
+    "extra": {
+      "eas": {
+        "projectId": "68226e0e-1239-4df5-922a-d91610096141"
+      }
     }
   }
 }
